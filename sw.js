@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='void-survivor-v9';
+const CACHE='void-survivor-v10';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()))});
@@ -32,6 +32,12 @@ function patch(html){
   ];
   for(const [from,to] of edits){if(html.includes(from))html=html.replace(from,to)}
   if(!html.includes('const originalDash=dash;'))html=html.replace(/function dash\(\)\{[\s\S]*?\}(?=\s*function closest\(\))/,match=>match+"\nconst originalDash=dash;dash=function(){let dx=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))+joy.x,dy=Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp))+joy.y,m=Math.hypot(dx,dy);if(m<.1){dx=p.dx;dy=p.dy;m=Math.hypot(dx,dy)}let oldAim=p.aim;if(m>.001)p.aim=Math.atan2(dy,dx);try{return originalDash()}finally{p.aim=oldAim}};");
+  html=html.replace(/<button(?=[^>]*\bid=["']auto["'])[^>]*>[\s\S]*?<\/button>/i,'');
+  html=html.replace("$('auto').onclick=()=>{autoAim=!autoAim;$('auto').style.borderColor=autoAim?'#83efc8':'#536885';$('auto').textContent=autoAim?'🎯✓':'🎯'};",'');
+  html=html.replace("$('dash').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioFX.init();dash()});", "$('dash').onclick=null;");
+  const controls="const previousDash=dash;dash=function(){let dx=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))+joy.x,dy=Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp))+joy.y,m=Math.hypot(dx,dy);if(m>.1){p.dx=dx/m;p.dy=dy/m}else{let old=Math.hypot(p.dx,p.dy);if(old<.001){p.dx=1;p.dy=0}else{p.dx/=old;p.dy/=old}}let aim=p.aim;p.aim=Math.atan2(p.dy,p.dx);try{return previousDash()}finally{p.aim=aim}};$('dash').onclick=null;document.addEventListener('pointerdown',e=>{if(e.target instanceof Element&&e.target.closest('#dash')){e.preventDefault();e.stopImmediatePropagation();AudioFX.init();dash()}},true);";
+  const registration="if('serviceWorker'in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}";
+  if(!html.includes('const previousDash=dash;'))html=html.replace(registration,registration+controls);
   html=html.replace('</style>', '#auto{display:none!important}</style>');
   html=html.replace("p.inv=.65;shake=4", "p.inv=.25;shake=4");
   if(!html.includes('id="pause-souls"'))html=html.replace('<button id="pause-reset"','<div class="row"><button id="pause-souls" class="start secondary">+100 SEELEN</button><button id="pause-wave" class="start secondary">WELLE WÄHLEN</button></div><button id="pause-reset"');
