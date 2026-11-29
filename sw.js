@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='void-survivor-v8';
+const CACHE='void-survivor-v9';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()))});
@@ -26,15 +26,15 @@ function patch(html){
     ["aimStick.active=false;aimStick.x=0;aimStick.y=0;", "aimStick.active=false;aimStick.x=0;aimStick.y=0;autoAim=true;"],
     ["aimInput={...pos,active:true};", "aimInput={...pos,active:true};autoAim=false;"],
     ["aimPointer=null;/* Keep final aim direction until touched again. */", "aimPointer=null;autoAim=true;/* Keep final aim direction until touched again. */"],
-    ["aimPointer=null}", "aimPointer=null;autoAim=true}"]
+    ["aimPointer=null}", "aimPointer=null;autoAim=true}"],
+    ["$('dash').onclick=()=>{AudioFX.init();dash()};", "$('dash').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioFX.init();dash()});"],
+    ["autoAim=false;aimInput.active=false;aimStick.used=false;", "autoAim=true;aimInput.active=false;aimStick.used=false;"]
   ];
   for(const [from,to] of edits){if(html.includes(from))html=html.replace(from,to)}
+  if(!html.includes('const originalDash=dash;'))html=html.replace(/function dash\(\)\{[\s\S]*?\}(?=\s*function closest\(\))/,match=>match+"\nconst originalDash=dash;dash=function(){let dx=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))+joy.x,dy=Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp))+joy.y,m=Math.hypot(dx,dy);if(m<.1){dx=p.dx;dy=p.dy;m=Math.hypot(dx,dy)}let oldAim=p.aim;if(m>.001)p.aim=Math.atan2(dy,dx);try{return originalDash()}finally{p.aim=oldAim}};");
+  html=html.replace('</style>', '#auto{display:none!important}</style>');
   html=html.replace("p.inv=.65;shake=4", "p.inv=.25;shake=4");
-
-  if(!html.includes('id="pause-souls"')){
-    html=html.replace('<button id="pause-reset"','<div class="row"><button id="pause-souls" class="start secondary">+100 SEELEN</button><button id="pause-wave" class="start secondary">WELLE WÄHLEN</button></div><button id="pause-reset"');
-  }
-
+  if(!html.includes('id="pause-souls"'))html=html.replace('<button id="pause-reset"','<div class="row"><button id="pause-souls" class="start secondary">+100 SEELEN</button><button id="pause-wave" class="start secondary">WELLE WÄHLEN</button></div><button id="pause-reset"');
   const debug="const pauseSouls=$('pause-souls'),pauseWave=$('pause-wave');if(pauseSouls)pauseSouls.onclick=()=>{souls+=100;save();hud();banner('+100 SEELEN')};if(pauseWave)pauseWave.onclick=()=>{let value=Number(prompt('Welle auswählen (1–100):',String(wave)));if(Number.isInteger(value)&&value>=1&&value<=100){time=(value-1)*25;wave=value-1;bossWave=0;banner('WELLE '+value);hud()}};";
   if(!html.includes("pauseSouls=$('pause-souls')"))html=html.replace("$('pause').onclick=pause;$('resume').onclick=pause;", "$('pause').onclick=pause;$('resume').onclick=pause;"+debug);
   return html;
